@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MicOff, ShieldAlert, FileText } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { BackendStatusBadge } from './components/BackendStatusBadge';
+import { ConversationWorkspace } from './components/voice/ConversationWorkspace';
 import { fetchBackendHealth } from './services/health';
 import type { BackendHealthStatus } from './types/health';
 
@@ -63,56 +64,23 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold tracking-wide text-emerald-900 uppercase">
-            <FileText className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-            Phase 1 Foundation
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
+        <ConversationWorkspace />
+
+        <div className="rounded-xl border border-emerald-900/15 bg-emerald-50/60 p-4">
+          <div className="flex items-start gap-3">
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-800"
+              aria-hidden="true"
+            />
+            <p className="text-xs leading-relaxed text-emerald-950 sm:text-sm">
+              <strong>Important Notice:</strong> RickshaSathi AI is an incident
+              documentation assistant, not an official insurance claim
+              submission platform. Generating a report does not mean an insurer
+              has received, approved, or processed a claim.
+            </p>
           </div>
-
-          <h2 className="mt-4 text-xl font-semibold text-stone-900 sm:text-2xl">
-            Multilingual Incident Documentation Assistant
-          </h2>
-
-          <p className="mt-3 text-base leading-relaxed text-stone-700">
-            RickshaSathi AI helps Indian auto-rickshaw drivers document vehicle
-            accidents clearly in Marathi, Hindi, or English through guided
-            conversation and structured incident reports.
-          </p>
-
-          <div className="mt-6 rounded-xl border border-stone-200 bg-[#FAF8F4] p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-200/80 text-stone-600">
-                <MicOff className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-stone-900">
-                  Voice Functionality Pending
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-stone-600">
-                  Speech recognition, spoken responses, and AI-guided incident
-                  extraction are not active yet. They will be added after voice
-                  feasibility validation in the next phase.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-xl border border-emerald-900/15 bg-emerald-50/60 p-4">
-            <div className="flex items-start gap-3">
-              <ShieldAlert
-                className="mt-0.5 h-5 w-5 shrink-0 text-emerald-800"
-                aria-hidden="true"
-              />
-              <p className="text-xs leading-relaxed text-emerald-950 sm:text-sm">
-                <strong>Important Notice:</strong> RickshaSathi AI is an incident
-                documentation assistant, not an official insurance claim
-                submission platform. Generating a report does not mean an
-                insurer has received, approved, or processed a claim.
-              </p>
-            </div>
-          </div>
-        </section>
+        </div>
       </main>
     </div>
   );

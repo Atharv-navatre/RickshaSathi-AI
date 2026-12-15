@@ -1,4 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { MulterError } from 'multer';
+import { ProviderError } from '../providers/providerError.js';
+import { SessionError } from '../services/sessionService.js';
 
 /**
  * Returns a safe JSON 404 response for unmatched routes.
@@ -22,6 +25,35 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (isMalformedJson) {
     res.status(400).json({
       error: 'Invalid JSON request body',
+      code: 'invalid_json',
+    });
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    res.status(status).json({
+      error:
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'Audio recording exceeds the maximum allowed size (2 MB).'
+          : 'Invalid multipart audio upload.',
+      code: err.code.toLowerCase(),
+    });
+    return;
+  }
+
+  if (err instanceof SessionError) {
+    res.status(err.statusCode).json({
+      error: err.message,
+      code: err.code,
+    });
+    return;
+  }
+
+  if (err instanceof ProviderError) {
+    res.status(err.statusCode).json({
+      error: err.message,
+      code: err.code,
     });
     return;
   }
@@ -39,7 +71,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       : 'Internal server error';
 
   if (statusCode >= 500) {
-    console.error('[api] Unhandled server error:', err instanceof Error ? err.message : 'Unknown error');
+    console.error(
+      '[api] Unhandled server error:',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
   }
 
   res.status(statusCode).json({

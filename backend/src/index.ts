@@ -1,13 +1,30 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { checkEdgeTtsRuntime } from './providers/edgeTtsProvider.js';
 
 const env = loadEnv();
-const app = createApp();
+const app = createApp({ env });
 
 const server = app.listen(env.PORT, () => {
   console.log(
     `[api] RickshaSathi API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`,
   );
+  console.log(
+    `[api] Groq conversation: ${env.GROQ_API_KEY && env.GROQ_MODEL ? `configured (${env.GROQ_MODEL})` : 'missing'}`,
+  );
+  console.log(
+    `[api] Groq transcription (${env.STT_PROVIDER}): ${env.GROQ_API_KEY ? `configured (${env.GROQ_STT_MODEL})` : 'missing'}`,
+  );
+
+  if (env.TTS_PROVIDER === 'edge') {
+    void checkEdgeTtsRuntime(env.EDGE_TTS_PYTHON).then((status) => {
+      console.log(
+        `[api] Edge TTS: ${status.available ? `runtime available (${status.pythonPath})` : `unavailable (${status.detail ?? 'unknown'})`}`,
+      );
+    });
+  } else {
+    console.log(`[api] TTS provider: ${env.TTS_PROVIDER}`);
+  }
 });
 
 let isShuttingDown = false;
@@ -28,7 +45,6 @@ function shutdown(signal: string): void {
     process.exit(0);
   });
 
-  // Force exit if connections hang beyond 5s
   setTimeout(() => {
     console.error('[api] Forced shutdown after timeout.');
     process.exit(1);
