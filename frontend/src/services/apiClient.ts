@@ -11,6 +11,52 @@ import type {
 } from '../types/report';
 import type { SupportedLanguageCode } from '../types/voice';
 
+const DEMO_CODE_STORAGE_KEY = 'rickshasathi.demoCode';
+
+export function getStoredDemoCode(): string {
+  try {
+    return window.sessionStorage.getItem(DEMO_CODE_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredDemoCode(code: string): void {
+  try {
+    window.sessionStorage.setItem(DEMO_CODE_STORAGE_KEY, code.trim());
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+function getDemoHeaders(): Record<string, string> {
+  const code = getStoredDemoCode();
+  return code ? { 'x-demo-code': code } : {};
+}
+
+export async function fetchDemoAccessStatus(
+  signal?: AbortSignal,
+): Promise<{ required: boolean }> {
+  const response = await fetch('/api/v1/demo-access/status', { signal });
+  if (!response.ok) {
+    return { required: false };
+  }
+  return (await response.json()) as { required: boolean };
+}
+
+export async function verifyDemoAccessCode(code: string): Promise<boolean> {
+  const response = await fetch('/api/v1/demo-access/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  if (!response.ok) {
+    return false;
+  }
+  setStoredDemoCode(code);
+  return true;
+}
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -70,6 +116,7 @@ export async function transcribeAudio(
 
   const response = await fetch('/api/v1/speech/transcribe', {
     method: 'POST',
+    headers: getDemoHeaders(),
     body: formData,
     signal,
   });
@@ -84,7 +131,7 @@ export async function synthesizeSpeech(
 ): Promise<SynthesizeResponse> {
   const response = await fetch('/api/v1/speech/synthesize', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getDemoHeaders() },
     body: JSON.stringify({ text, language }),
     signal,
   });
@@ -98,7 +145,7 @@ export async function createConversation(
 ): Promise<CreateConversationResponse> {
   const response = await fetch('/api/v1/conversations', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getDemoHeaders() },
     body: JSON.stringify({ language }),
     signal,
   });
@@ -117,7 +164,7 @@ export async function sendConversationMessage(
 ): Promise<SendMessageResponse> {
   const response = await fetch(`/api/v1/conversations/${sessionId}/messages`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getDemoHeaders() },
     body: JSON.stringify(params),
     signal,
   });
@@ -128,6 +175,7 @@ export async function sendConversationMessage(
 export async function deleteConversation(sessionId: string): Promise<void> {
   await fetch(`/api/v1/conversations/${sessionId}`, {
     method: 'DELETE',
+    headers: getDemoHeaders(),
   });
 }
 
@@ -142,7 +190,7 @@ export async function updateConversationDraft(
 ): Promise<UpdateDraftResponse> {
   const response = await fetch(`/api/v1/conversations/${sessionId}/draft`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getDemoHeaders() },
     body: JSON.stringify(params),
     signal,
   });
@@ -161,7 +209,7 @@ export async function finalizeConversationReport(
 ): Promise<FinalizedIncidentReport> {
   const response = await fetch(`/api/v1/conversations/${sessionId}/finalize`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getDemoHeaders() },
     body: JSON.stringify(params),
     signal,
   });

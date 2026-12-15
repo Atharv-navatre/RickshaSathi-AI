@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: rickshasathi-ai
+    runtime: docker
+    branch: main
+    plan: free
+    healthCheckPath: /health
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DEMO_ACCESS_CODE
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_STT_MODEL
+        value: whisper-large-v3
+      - key: STT_PROVIDER
+        value: groq
+      - key: TTS_PROVIDER
+        value: edge
+      - key: EDGE_TTS_VOICE_MR
+        value: mr-IN-AarohiNeural
+      - key: EDGE_TTS_VOICE_HI
+        value: hi-IN-SwaraNeural
+      - key: EDGE_TTS_VOICE_EN
+        value: en-IN-NeerjaNeural
+      - key: EDGE_TTS_RATE
+        value: "+0%"
+      - key: EDGE_TTS_PYTHON
+        value: /app/backend/.venv/bin/python

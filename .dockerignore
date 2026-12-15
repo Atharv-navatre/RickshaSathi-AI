@@ -1,0 +1,14 @@
+node_modules/
+.git/
+.gitignore
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/.venv/
+backend/dist/
+frontend/dist/
+coverage/
+*.log
+docs/
+tmp/
+temp/

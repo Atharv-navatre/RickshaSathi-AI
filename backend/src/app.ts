@@ -1,6 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { loadEnv, type AppEnv } from './config/env.js';
+import { BACKEND_ROOT, loadEnv, type AppEnv } from './config/env.js';
+import { createConcurrencyLimiter } from './middleware/concurrencyLimiter.js';
+import {
+  createDemoAccessMiddleware,
+  isValidDemoCode,
+} from './middleware/demoAccess.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createRateLimiter } from './middleware/rateLimiter.js';
 import { EdgeTtsProvider } from './providers/edgeTtsProvider.js';
@@ -25,6 +32,7 @@ export interface CreateAppOptions {
   reportService?: ReportService;
   speechProvider?: SpeechProvider;
   disableRateLimit?: boolean;
+  frontendDistDir?: string;
 }
 
 export function createSpeechProviderFromEnv(env: AppEnv): SpeechProvider {
@@ -49,7 +57,28 @@ export function createApp(options?: CreateAppOptions): Express {
   const env = options?.env ?? loadEnv();
 
   app.disable('x-powered-by');
-  app.use(helmet());
+  if (env.NODE_ENV === 'production') {
+    // Trust 1 reverse-proxy hop (Render) without trusting spoofed X-Forwarded-For chains
+    app.set('trust proxy', 1);
+  }
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+          mediaSrc: ["'self'", 'blob:'],
+          connectSrc: ["'self'"],
+          fontSrc: ["'self'", 'https:', 'data:'],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'self'"],
+        },
+      },
+    }),
+  );
   app.use(express.json({ limit: '64kb' }));
 
   app.use(healthRouter);
@@ -64,6 +93,32 @@ export function createApp(options?: CreateAppOptions): Express {
     );
   }
 
+  // Public demo access status & verification (never exposes the secret code)
+  app.get('/api/v1/demo-access/status', (_req, res) => {
+    res.status(200).json({
+      required: env.DEMO_ACCESS_CODE.trim().length > 0,
+    });
+  });
+
+  app.post('/api/v1/demo-access/verify', (req, res) => {
+    const code =
+      typeof req.body?.code === 'string' ? req.body.code : '';
+    if (!isValidDemoCode(env.DEMO_ACCESS_CODE, code)) {
+      res.status(401).json({
+        error: 'Invalid demo access code.',
+        code: 'demo_access_required',
+      });
+      return;
+    }
+    res.status(200).json({ ok: true });
+  });
+
+  // Protect expensive speech and AI endpoints with optional demo access gate & concurrency cap
+  const demoGate = createDemoAccessMiddleware(env.DEMO_ACCESS_CODE);
+  const concurrencyCap = createConcurrencyLimiter(6);
+  app.use('/api/v1/speech', demoGate, concurrencyCap);
+  app.use('/api/v1/conversations', demoGate, concurrencyCap);
+
   const speechProvider =
     options?.speechProvider ?? createSpeechProviderFromEnv(env);
   const sessionService = options?.sessionService ?? new SessionService();
@@ -75,6 +130,22 @@ export function createApp(options?: CreateAppOptions): Express {
 
   app.use(createSpeechRouter(speechProvider));
   app.use(createConversationRouter(conversationService, reportService));
+
+  // Single-service production hosting: serve built React SPA if frontend/dist exists
+  const frontendDistDir =
+    options?.frontendDistDir ?? path.resolve(BACKEND_ROOT, '../frontend/dist');
+  const indexHtmlPath = path.join(frontendDistDir, 'index.html');
+
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(frontendDistDir));
+    app.get('*', (req, res, next) => {
+      if (req.path === '/health' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.sendFile(indexHtmlPath);
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

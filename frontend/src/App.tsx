@@ -1,5 +1,5 @@
-import { ShieldAlert } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { KeyRound, ShieldAlert } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AppHeader } from './components/layout/AppHeader';
 import { WelcomeScreen } from './components/layout/WelcomeScreen';
 import { IncidentReview } from './components/report/IncidentReview';
@@ -8,6 +8,11 @@ import { ReportSuccess } from './components/report/ReportSuccess';
 import { ConversationWorkspace } from './components/voice/ConversationWorkspace';
 import { UI_STRINGS } from './config/i18n';
 import { useConversationController } from './hooks/useConversationController';
+import {
+  fetchDemoAccessStatus,
+  getStoredDemoCode,
+  verifyDemoAccessCode,
+} from './services/apiClient';
 import { fetchBackendHealth } from './services/health';
 import {
   clearSavedReports,
@@ -35,6 +40,9 @@ export function App() {
     serviceName: null,
     errorMessage: null,
   });
+  const [demoGateRequired, setDemoGateRequired] = useState(false);
+  const [demoCodeInput, setDemoCodeInput] = useState('');
+  const [demoCodeError, setDemoCodeError] = useState<string | null>(null);
 
   const refreshSavedReports = useCallback(() => {
     const loaded = loadSavedReports();
@@ -75,8 +83,27 @@ export function App() {
   useEffect(() => {
     const controller = new AbortController();
     void checkHealth(controller.signal);
+    void fetchDemoAccessStatus(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted && res.required && !getStoredDemoCode()) {
+          setDemoGateRequired(true);
+        }
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, [checkHealth]);
+
+  const handleUnlockDemo = async (e: FormEvent) => {
+    e.preventDefault();
+    setDemoCodeError(null);
+    const ok = await verifyDemoAccessCode(demoCodeInput);
+    if (!ok) {
+      setDemoCodeError('Invalid demo access code. Please check and try again.');
+      return;
+    }
+    setDemoGateRequired(false);
+    setDemoCodeInput('');
+  };
 
   const handleStartNewIncident = () => {
     if (
@@ -113,7 +140,41 @@ export function App() {
       />
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {view === 'welcome' && (
+        {demoGateRequired ? (
+          <section className="mx-auto max-w-md space-y-4 rounded-2xl border border-[#D5DFD9] bg-white p-6">
+            <div className="flex items-center gap-2.5 text-[#124C3D]">
+              <KeyRound className="h-5 w-5" aria-hidden="true" />
+              <h2 className="text-lg font-bold">Public Demo Access</h2>
+            </div>
+            <p className="text-sm text-stone-600">
+              This is a rate-limited prototype for fictional-data testing. Enter
+              the demo access code to continue.
+            </p>
+            <form onSubmit={(e) => void handleUnlockDemo(e)} className="space-y-3">
+              <input
+                type="password"
+                value={demoCodeInput}
+                onChange={(e) => setDemoCodeInput(e.target.value)}
+                placeholder="Enter demo access code"
+                aria-label="Demo access code"
+                className="min-h-11 w-full rounded-xl border border-[#D5DFD9] px-3.5 py-2 text-sm text-[#17382E] focus:border-[#124C3D] focus:outline-none"
+              />
+              {demoCodeError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {demoCodeError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="min-h-11 w-full rounded-xl bg-[#124C3D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0E3C30]"
+              >
+                Continue
+              </button>
+            </form>
+          </section>
+        ) : (
+          <>
+            {view === 'welcome' && (
           <WelcomeScreen
             language={ctrl.language}
             onSelectLanguage={ctrl.changeLanguage}
@@ -186,6 +247,8 @@ export function App() {
               setStorageWarning(res.error);
             }}
           />
+        )}
+          </>
         )}
 
         <div

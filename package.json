@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names \"api,web\" --prefix-colors \"green,cyan\" \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "start": "node backend/dist/index.js",
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspaces",

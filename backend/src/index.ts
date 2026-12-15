@@ -5,9 +5,9 @@ import { checkEdgeTtsRuntime } from './providers/edgeTtsProvider.js';
 const env = loadEnv();
 const app = createApp({ env });
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log(
-    `[api] RickshaSathi API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`,
+    `[api] RickshaSathi API listening on http://0.0.0.0:${env.PORT} (${env.NODE_ENV})`,
   );
   console.log(
     `[api] Groq conversation: ${env.GROQ_API_KEY && env.GROQ_MODEL ? `configured (${env.GROQ_MODEL})` : 'missing'}`,

@@ -153,6 +153,7 @@ npm run build       # Production build (frontend/dist + backend/dist)
 ## Assignment Documentation
 
 - [Architecture](docs/architecture.md)
+- [Deployment Guide (Docker + Render)](docs/deployment.md)
 - [AI Prompts & Schema](docs/ai-prompts.md)
 - [AI Evaluation](docs/ai-evaluation.md)
 - [Provider Integration](docs/provider-integration.md)

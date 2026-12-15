@@ -23,6 +23,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
+  DEMO_ACCESS_CODE: z.string().optional().default(''),
   STT_PROVIDER: z.enum(['groq', 'sarvam']).default('groq'),
   TTS_PROVIDER: z.enum(['edge', 'sarvam']).default('edge'),
   GROQ_API_KEY: z.string().optional().default(''),
