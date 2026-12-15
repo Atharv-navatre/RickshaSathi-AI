@@ -1,0 +1,23 @@
+{
+  "name": "rickshasathi-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RickshaSathi AI — Multilingual voice-based insurance incident documentation assistant for Indian auto-rickshaw drivers",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names \"api,web\" --prefix-colors \"green,cyan\" \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm test --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
