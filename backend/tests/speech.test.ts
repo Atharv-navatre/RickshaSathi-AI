@@ -91,4 +91,18 @@ describe('Speech API routes (/api/v1/speech)', () => {
     expect(res.status).toBe(504);
     expect(res.body.code).toBe('timeout');
   });
+
+  it('rejects oversized audio uploads (> 2 MB) with HTTP 413', async () => {
+    const oversized = Buffer.alloc(2 * 1024 * 1024 + 64, 1);
+    const res = await request(app)
+      .post('/api/v1/speech/transcribe')
+      .field('language', 'mr-IN')
+      .attach('audio', oversized, {
+        filename: 'huge.webm',
+        contentType: 'audio/webm',
+      });
+
+    expect(res.status).toBe(413);
+    expect(res.body.code).toBe('limit_file_size');
+  });
 });

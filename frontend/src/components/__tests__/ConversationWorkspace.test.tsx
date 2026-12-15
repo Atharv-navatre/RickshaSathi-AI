@@ -1,28 +1,28 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ConversationWorkspace } from '../voice/ConversationWorkspace';
+import { App } from '../../App';
 
-describe('ConversationWorkspace', () => {
-  it('renders the accident assistance companion UI and language selector', () => {
-    render(<ConversationWorkspace />);
+describe('ConversationWorkspace (integrated in App)', () => {
+  it('renders welcome screen, transitions to conversation workspace, and switches languages', () => {
+    render(<App />);
 
     expect(
-      screen.getByText(/तुमचा अपघात सहाय्यक · Your Accident Assistance Companion/i),
+      screen.getByText(/काय झाले ते आम्हाला सांगा/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /मराठी/i })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /अपघाताची नोंद सुरू करा/i }),
     );
+
     expect(
-      screen.getByText(/Recorded audio and conversation text are processed by Groq/i),
+      screen.getByText(/नोंदवलेला आवाज आणि संभाषण मजकूर Groq द्वारे/i),
     ).toBeInTheDocument();
-  });
 
-  it('allows switching languages in the UI', () => {
-    render(<ConversationWorkspace />);
+    const hindiBtns = screen.getAllByRole('button', { name: /हिंदी/i });
+    fireEvent.click(hindiBtns[0]!);
 
-    const hindiBtn = screen.getByRole('button', { name: /हिंदी/i });
-    fireEvent.click(hindiBtn);
-    expect(hindiBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByText(/रिकॉर्ड किया गया ऑडियो और बातचीत का टेक्स्ट Groq/i),
+    ).toBeInTheDocument();
   });
 });

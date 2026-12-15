@@ -1,6 +1,6 @@
 import type { AppEnv } from '../config/env.js';
 import type { SupportedLanguage } from '../schemas/incident.js';
-import { ProviderError } from './providerError.js';
+import { parseRetryAfterHeader, ProviderError } from './providerError.js';
 import type {
   SttProvider,
   TranscribeAudioRequest,
@@ -17,6 +17,13 @@ const GROQ_LANGUAGE_MAP: Record<SupportedLanguage, string> = {
   'hi-IN': 'hi',
   'en-IN': 'en',
 };
+
+/**
+ * Domain vocabulary prompt used strictly as a Marathi transcription aid
+ * (contains no fictional incident facts, locations, or times).
+ */
+export const MARATHI_WHISPER_PROMPT =
+  'रिक्षा, अपघात, धडक, मागचा भाग, पुढचा भाग, टेल लाइट, नुकसान, दुखापत, सोलापूर, सात रस्ता, संध्याकाळी, सकाळी, दुपारी, वाजता, काल, परवा, साक्षीदार, वाहन, चालक.';
 
 export function mapLanguageToGroqWhisper(
   language: SupportedLanguage,
@@ -131,6 +138,9 @@ export class GroqSpeechProvider implements SttProvider {
       formData.append('language', mapLanguageToGroqWhisper(request.language));
       formData.append('response_format', 'verbose_json');
       formData.append('temperature', '0');
+      if (request.language === 'mr-IN') {
+        formData.append('prompt', MARATHI_WHISPER_PROMPT);
+      }
 
       const response = await this.fetchImpl(GROQ_TRANSCRIPTION_URL, {
         method: 'POST',
@@ -152,10 +162,17 @@ export class GroqSpeechProvider implements SttProvider {
           );
         }
         if (response.status === 429) {
+          const retryAfter = parseRetryAfterHeader(
+            response.headers?.get?.('retry-after'),
+          );
           throw new ProviderError(
             'rate_limited',
             429,
-            'Speech-to-text rate limit reached. Please try again shortly.',
+            retryAfter
+              ? `Speech-to-text rate limit reached. Please wait ${retryAfter} seconds and try again.`
+              : 'Speech-to-text rate limit reached. Please try again shortly.',
+            false,
+            retryAfter,
           );
         }
         if (response.status === 404) {

@@ -1,3 +1,4 @@
+import type { IncidentCompleteness } from './report';
 import type { SupportedLanguageCode } from './voice';
 
 export type TriState = 'yes' | 'no' | 'unknown';
@@ -27,7 +28,9 @@ export interface CreateConversationResponse {
   greeting: string;
   conversationStatus: ConversationStatus;
   incidentDraft: IncidentDraft;
+  draftRevision?: number;
   missingFields: string[];
+  completeness?: IncidentCompleteness;
 }
 
 export interface SendMessageResponse {
@@ -36,7 +39,9 @@ export interface SendMessageResponse {
   assistantMessage: string;
   language: SupportedLanguageCode;
   incidentDraft: IncidentDraft;
+  draftRevision?: number;
   missingFields: string[];
+  completeness?: IncidentCompleteness;
   conversationStatus: ConversationStatus;
   safetyStatus: SafetyStatus;
   provider: string;

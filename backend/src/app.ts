@@ -15,11 +15,14 @@ import { createConversationRouter } from './routes/conversation.js';
 import { healthRouter } from './routes/health.js';
 import { createSpeechRouter } from './routes/speech.js';
 import { ConversationService } from './services/conversationService.js';
+import { ReportService } from './services/reportService.js';
 import { SessionService } from './services/sessionService.js';
 
 export interface CreateAppOptions {
   env?: AppEnv;
+  sessionService?: SessionService;
   conversationService?: ConversationService;
+  reportService?: ReportService;
   speechProvider?: SpeechProvider;
   disableRateLimit?: boolean;
 }
@@ -63,12 +66,15 @@ export function createApp(options?: CreateAppOptions): Express {
 
   const speechProvider =
     options?.speechProvider ?? createSpeechProviderFromEnv(env);
+  const sessionService = options?.sessionService ?? new SessionService();
   const conversationService =
     options?.conversationService ??
-    new ConversationService(new SessionService(), new GroqProvider({ env }));
+    new ConversationService(sessionService, new GroqProvider({ env }));
+  const reportService =
+    options?.reportService ?? new ReportService(sessionService);
 
   app.use(createSpeechRouter(speechProvider));
-  app.use(createConversationRouter(conversationService));
+  app.use(createConversationRouter(conversationService, reportService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -5,7 +5,7 @@ import type {
   ConversationGenerationResult,
   ConversationProvider,
 } from './conversationProvider.js';
-import { ProviderError } from './providerError.js';
+import { parseRetryAfterHeader, ProviderError } from './providerError.js';
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -152,10 +152,17 @@ export class GroqProvider implements ConversationProvider {
           );
         }
         if (response.status === 429) {
+          const retryAfter = parseRetryAfterHeader(
+            response.headers?.get?.('retry-after'),
+          );
           throw new ProviderError(
             'rate_limited',
             429,
-            'AI provider rate limit reached. Please try again shortly.',
+            retryAfter
+              ? `AI provider rate limit reached. Please wait ${retryAfter} seconds and try again.`
+              : 'AI provider rate limit reached. Please try again shortly.',
+            false,
+            retryAfter,
           );
         }
         if (response.status >= 500) {

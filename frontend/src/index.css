@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+:root {
+  --rs-primary: #124c3d;
+  --rs-secondary: #397c5b;
+  --rs-bg: #f5f7f6;
+  --rs-surface: #ffffff;
+  --rs-text: #17382e;
+  --rs-border: #d5dfd9;
+}
+
 @layer base {
   html {
     font-family:
@@ -11,5 +20,49 @@
       "Segoe UI",
       Roboto,
       sans-serif;
+    background-color: var(--rs-bg);
+    color: var(--rs-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  [data-print-hidden="true"] {
+    display: none !important;
+  }
+
+  [data-print-report="true"] {
+    display: block !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

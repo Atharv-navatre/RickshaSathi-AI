@@ -69,3 +69,66 @@ RickshaSathi AI uses a lightweight npm workspace monorepo at the repository root
    - `backend/src/config/env.ts` resolves `BACKEND_ENV_PATH` via `import.meta.url` so `loadEnv()` loads `backend/.env` regardless of working directory.
 3. **Subprocess-Isolated Edge TTS:**
    - Node spawns the `.venv` Python interpreter with `shell: false`, passes JSON via `stdin`, reads MP3 bytes from `stdout` (5 MB limit, 15s timeout), and never interpolates user text into shell commands.
+
+## Key Phase 4 & Phase 5 Decisions
+
+1. **Authoritative Draft Revisioning & Idempotency:**
+   - `SessionService` tracks `draftRevision` and `finalizedReportsByRevision` so stale review screens return `409 revision_conflict` and duplicate finalize requests return the exact immutable snapshot.
+2. **Shared Completeness Rules:**
+   - `evaluateIncidentCompleteness` in `backend/src/schemas/incident.ts` and `frontend/src/utils/incidentCompleteness.ts` applies identical rules for essential vs optional fields and distinguishes unanswered fields from negative answers.
+3. **Native Print-to-PDF & Local-Only Confirmed History:**
+   - Uses `@media print` A4 portrait CSS with `window.print()` (avoiding heavy PDF libraries) and `localStorage` strictly for explicitly confirmed reports.
+
+## Summary of Reliability & Technical Debt Decisions (Phase 6)
+
+- **Legacy Phase 2 Browser Speech Files:** `useSpeechRecognition.ts`, `useSpeechSynthesis.ts`, `useVoiceController.ts`, and `VoiceTestPanel.tsx` are retained as documented technical debt so existing 13 unit/component tests remain intact without regression risk.
+- **Unknown Injury Status Policy:** `injuryStatus: "unknown"` keeps `isEligibleForReview: false` and explains why injury clarification is needed before finalization, preventing drivers from accidentally finalizing unverified safety states.
+
+## Voice Interaction Sequence (Happy Path)
+
+```mermaid
+sequenceDiagram
+  participant Driver
+  participant UI as React + useConversationController
+  participant API as Express Backend
+  participant Whisper as Groq Whisper (whisper-large-v3)
+  participant LLM as Groq LLM (openai/gpt-oss-120b)
+  participant TTS as Edge TTS (Python Bridge)
+
+  Driver->>UI: Tap Speak & describe incident
+  UI->>UI: MediaRecorder + Web Audio silence check
+  UI->>API: POST /api/v1/speech/transcribe (audio Blob)
+  API->>Whisper: POST /audio/transcriptions (mr/hi/en)
+  Whisper-->>API: Transcript
+  API-->>UI: { transcript, latencyMs }
+  Driver->>UI: Review / edit transcript & tap Send
+  UI->>API: POST /api/v1/conversations/:id/messages
+  API->>LLM: System prompt + history + currentDraft
+  LLM-->>API: Structured JSON (Zod validated)
+  API-->>UI: { assistantMessage, incidentDraft, draftRevision }
+  UI->>API: POST /api/v1/speech/synthesize
+  API->>TTS: stdin UTF-8 JSON -> stdout MP3
+  TTS-->>API: MP3 bytes
+  API-->>UI: { audioBase64, mimeType: "audio/mpeg" }
+  UI->>Driver: Play MP3 via HTMLAudioElement
+```
+
+## TTS Failure Recovery (No Duplicate LLM Turn)
+
+```mermaid
+sequenceDiagram
+  participant Driver
+  participant UI as useConversationController
+  participant API as Express Backend
+
+  UI->>API: POST /api/v1/conversations/:id/messages
+  API-->>UI: 200 { assistantMessage, incidentDraft, draftRevision }
+  UI->>UI: Append assistantMessage to transcript
+  UI->>API: POST /api/v1/speech/synthesize
+  API-->>UI: 502 / 504 TTS Error
+  UI->>Driver: Keep assistant text visible & show "Retry Audio"
+  Driver->>UI: Tap "Retry Audio"
+  UI->>API: POST /api/v1/speech/synthesize (TTS-only retry, no LLM call)
+  API-->>UI: 200 { audioBase64 }
+  UI->>Driver: Play MP3 via HTMLAudioElement
+```

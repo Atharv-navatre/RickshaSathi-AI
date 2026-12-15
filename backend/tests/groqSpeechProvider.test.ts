@@ -4,6 +4,7 @@ import { parseEnv } from '../src/config/env.js';
 import {
   GroqSpeechProvider,
   mapLanguageToGroqWhisper,
+  MARATHI_WHISPER_PROMPT,
 } from '../src/providers/groqSpeechProvider.js';
 import { ProviderError } from '../src/providers/providerError.js';
 
@@ -51,6 +52,8 @@ describe('GroqSpeechProvider', () => {
     expect(capturedAuth).toBe('Bearer test-groq-key');
     expect(capturedBody?.get('model')).toBe('whisper-large-v3');
     expect(capturedBody?.get('language')).toBe('mr');
+    expect(capturedBody?.get('temperature')).toBe('0');
+    expect(capturedBody?.get('prompt')).toBe(MARATHI_WHISPER_PROMPT);
     expect(result.transcript).toBe('काल संध्याकाळी अपघात झाला.');
     expect(result.detectedLanguage).toBe('mr');
   });
@@ -73,6 +76,7 @@ describe('GroqSpeechProvider', () => {
     const rateLimitFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 429,
+      headers: new Headers({ 'retry-after': '12' }),
     });
     const stt = new GroqSpeechProvider({
       env: { GROQ_API_KEY: 'test-key', GROQ_STT_MODEL: 'whisper-large-v3' },
@@ -85,7 +89,11 @@ describe('GroqSpeechProvider', () => {
         mimeType: 'audio/webm',
         language: 'hi-IN',
       }),
-    ).rejects.toMatchObject({ code: 'rate_limited', statusCode: 429 });
+    ).rejects.toMatchObject({
+      code: 'rate_limited',
+      statusCode: 429,
+      retryAfterSeconds: 12,
+    });
     expect(rateLimitFetch).toHaveBeenCalledTimes(1);
 
     const timeoutFetch = vi.fn().mockRejectedValue(

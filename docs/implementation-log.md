@@ -55,3 +55,40 @@
 
 
 
+
+## Phase 4 & Phase 5: Incident Report Generation and Premium Product Experience
+
+- **Date:** 2026-12-15
+- **Completed:**
+  - Implemented backend completeness engine (`evaluateIncidentCompleteness`), `ReportService` (`updateDraft`, `finalizeReport`, `RSA-YYYYMMDD-XXXXXXXX`), `PATCH /api/v1/conversations/:sessionId/draft`, and `POST /api/v1/conversations/:sessionId/finalize`.
+  - Implemented full Marathi/Hindi/English UI localization (`frontend/src/config/i18n.ts`) and Phase 5 design tokens (`#124C3D`, `#397C5B`, `#F5F7F6`, `#17382E`).
+  - Built `AppHeader`, `WelcomeScreen`, updated `ConversationWorkspace` + `IncidentDraftProgress`, `IncidentReview`, `PrintableIncidentReport` (`@media print` A4), `ReportSuccess`, `ReportHistory` (`localStorage`), and `downloadReportJson`.
+  - Added backend and frontend tests (68/68 passing) and verified live 5-turn Marathi + Hindi + English E2E HTTP flows against `http://localhost:3000`.
+
+## Hotfix: Marathi Speech Accuracy, Contextual Extraction & Localization
+
+- **Date:** 2026-12-15
+- **Completed:**
+  - Added `MARATHI_WHISPER_PROMPT` to `backend/src/providers/groqSpeechProvider.ts` (`mr-IN` only, `temperature=0`).
+  - Improved `backend/src/prompts/system.ts` for Marathi STT normalization and strict `incidentTime` / `vehicleDamage` / `additionalNotes` routing.
+  - Updated Marathi UI strings in `frontend/src/config/i18n.ts` and localized `PrintableIncidentReport.tsx` (`रिक्षासाथी AI — प्राथमिक अपघात अहवाल`, `report.language` date formatting).
+  - Verified 68/68 automated tests, `typecheck`, `lint`, `build`, and live 5-turn + garbled-transcript Marathi evaluations.
+
+## Phase 6: Reliability, Security, Performance & Phase 7 Preparation
+
+- **Date:** 2026-12-15
+- **Completed:**
+  - Added `Retry-After` header parsing (`parseRetryAfterHeader`) and HTTP `Retry-After` forwarding on `429` in `GroqProvider`, `GroqSpeechProvider`, and `errorHandler.ts`.
+  - Refined `backend/src/prompts/system.ts` to prioritize clarifying ambiguous/garbled details in the latest user turn before asking unrelated missing fields.
+  - Added local-save opt-out toggle (`saveLocallyLabel`) in `IncidentReview.tsx` and `useConversationController.ts` for shared-device privacy.
+  - Added Phase 6 regression tests (70/70 total tests passing), ran secret/dependency audits, measured live API latencies, and created `docs/reliability-and-security.md`, `docs/final-acceptance-checklist.md`, and the Phase 7 protocol in `docs/user-testing.md`.
+
+## Phase 8: Final Release & Submission Preparation
+
+- **Date:** 2026-12-15
+- **Completed:**
+  - Rewrote `README.md` with Mermaid architecture diagram, verified Windows PowerShell setup, test results (`70/70`), engineering challenges, limitations, and documentation links.
+  - Added voice & TTS-recovery Mermaid sequence diagrams to `docs/architecture.md`.
+  - Created `docs/ai-prompts.md`, `docs/screenshots/README.md`, `docs/demo-video-plan.md`, `docs/submission-checklist.md`, and `docs/interview-preparation.md`.
+  - Updated `docs/user-testing.md` with confirmed consent & assisted task completion while keeping unmeasured fields marked `Pending` / `Not measured`.
+

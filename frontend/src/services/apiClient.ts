@@ -1,9 +1,14 @@
 import type {
   CreateConversationResponse,
+  IncidentDraft,
   SendMessageResponse,
   SynthesizeResponse,
   TranscribeResponse,
 } from '../types/conversation';
+import type {
+  FinalizedIncidentReport,
+  UpdateDraftResponse,
+} from '../types/report';
 import type { SupportedLanguageCode } from '../types/voice';
 
 export class ApiClientError extends Error {
@@ -124,4 +129,42 @@ export async function deleteConversation(sessionId: string): Promise<void> {
   await fetch(`/api/v1/conversations/${sessionId}`, {
     method: 'DELETE',
   });
+}
+
+export async function updateConversationDraft(
+  sessionId: string,
+  params: {
+    expectedRevision: number;
+    draft: IncidentDraft;
+    language?: SupportedLanguageCode;
+  },
+  signal?: AbortSignal,
+): Promise<UpdateDraftResponse> {
+  const response = await fetch(`/api/v1/conversations/${sessionId}/draft`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal,
+  });
+
+  return parseJsonOrThrow<UpdateDraftResponse>(response);
+}
+
+export async function finalizeConversationReport(
+  sessionId: string,
+  params: {
+    expectedRevision: number;
+    confirmed: true;
+    language: SupportedLanguageCode;
+  },
+  signal?: AbortSignal,
+): Promise<FinalizedIncidentReport> {
+  const response = await fetch(`/api/v1/conversations/${sessionId}/finalize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal,
+  });
+
+  return parseJsonOrThrow<FinalizedIncidentReport>(response);
 }

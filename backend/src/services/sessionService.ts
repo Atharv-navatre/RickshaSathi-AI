@@ -86,9 +86,12 @@ export class SessionService {
       language,
       history: [],
       incidentDraft: createEmptyIncidentDraft(),
+      draftRevision: 1,
       conversationStatus: 'collecting',
       safetyStatus: 'normal',
       processedMessageIds: new Map(),
+      finalizedReportsByRevision: new Map(),
+      lastFinalizedReference: null,
       inFlight: false,
       createdAt: now,
       lastActiveAt: now,
@@ -174,6 +177,7 @@ export class SessionService {
 
     session.language = response.language;
     session.incidentDraft = nextDraft;
+    session.draftRevision = response.draftRevision;
     session.conversationStatus = response.conversationStatus;
     session.safetyStatus = response.safetyStatus;
     session.history.push(userTurn, assistantTurn);

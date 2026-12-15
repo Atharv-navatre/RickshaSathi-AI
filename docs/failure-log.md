@@ -67,3 +67,15 @@
   - Updated `backend/python/edge_tts_bridge.py` to read raw bytes via `sys.stdin.buffer.read().decode("utf-8")` and write UTF-8 errors via `sys.stderr.buffer`.
   - Updated `backend/src/providers/edgeTtsProvider.ts` to send `Buffer.from(JSON.stringify(payload), 'utf8')`, set `PYTHONUTF8: '1'` and `PYTHONIOENCODING: 'utf-8'` in `spawn` `env`, verify `edge_tts_bridge.py` exists, and log sanitized subprocess diagnostics (`pythonPath`, `scriptPath`, `cwd`, `exitCode`, `signal`, `timedOut`, `audioBytes`, `stderr`).
 - **Verification:** `npm test` (59/59 passed) and live `POST http://localhost:3000/api/v1/speech/synthesize` returned HTTP `200` with valid MP3s (`fff364c4`) for `mr-IN` (20,880 bytes, 2626 ms), `hi-IN` (29,376 bytes, 3933 ms), and `en-IN` (18,432 bytes, 2369 ms).
+
+## 9. Hotfix: Marathi Speech Accuracy, Field Extraction & Localization
+
+- **Observed:**
+  - Whisper transcribed Marathi speech with phonetic typos (`"माकचा भाग"`, `"नों संद्याकाली सावस्ता जाला"`).
+  - LLM left `incidentTime` as `"संध्याकाळी"` and placed garbled time speech into `additionalNotes`.
+  - Marathi UI had unnatural/incomplete translations (`"दुखापत स्थिती"`, `"चालकाची पुष्टी: पुष्टी केलेली"`, English report heading on Marathi reports).
+- **Resolution:**
+  - Added `MARATHI_WHISPER_PROMPT` domain vocabulary to `GroqSpeechProvider` for `mr-IN` only.
+  - Added Marathi STT normalization and time/damage field-routing rules to `backend/src/prompts/system.ts` (never inventing uncertain times or dumping garbled time text into `additionalNotes`).
+  - Updated `frontend/src/config/i18n.ts` and `PrintableIncidentReport.tsx` for natural Marathi labels, localized report heading (`रिक्षासाथी AI — प्राथमिक अपघात अहवाल`), locale-aware dates, and print-dialog header/footer guidance.
+- **Note:** Real microphone Marathi STT accuracy remains pending manual browser testing with live voice input.

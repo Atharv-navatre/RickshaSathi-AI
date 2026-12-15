@@ -4,10 +4,13 @@ import {
   ApiClientError,
   createConversation,
   deleteConversation,
+  finalizeConversationReport,
   sendConversationMessage,
   synthesizeSpeech,
   transcribeAudio,
+  updateConversationDraft,
 } from '../services/apiClient';
+import { saveConfirmedReport } from '../services/reportStorage';
 import type {
   ConversationStatus,
   IncidentDraft,
@@ -16,7 +19,9 @@ import type {
   TurnLatencyMetrics,
   UnifiedControllerState,
 } from '../types/conversation';
+import type { FinalizedIncidentReport } from '../types/report';
 import type { SupportedLanguageCode, TranscriptEntry } from '../types/voice';
+import { evaluateIncidentCompleteness } from '../utils/incidentCompleteness';
 import {
   SILENT_MIC_MESSAGES,
   useAudioRecorder,
@@ -52,6 +57,9 @@ export function useConversationController(
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const [incidentDraft, setIncidentDraft] = useState<IncidentDraft>(createEmptyDraft);
+  const [draftRevision, setDraftRevision] = useState<number>(1);
+  const [finalizedReport, setFinalizedReport] =
+    useState<FinalizedIncidentReport | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [conversationStatus, setConversationStatus] =
     useState<ConversationStatus>('collecting');
@@ -170,6 +178,7 @@ export function useConversationController(
       sessionIdRef.current = created.sessionId;
       setSessionId(created.sessionId);
       setIncidentDraft(created.incidentDraft);
+      setDraftRevision(created.draftRevision ?? 1);
       setMissingFields(created.missingFields);
       setConversationStatus(created.conversationStatus);
       return created.sessionId;
@@ -241,6 +250,9 @@ export function useConversationController(
 
         setTranscript((prev) => [...prev, userEntry, assistantEntry]);
         setIncidentDraft(res.incidentDraft);
+        if (typeof res.draftRevision === 'number') {
+          setDraftRevision(res.draftRevision);
+        }
         setMissingFields(res.missingFields);
         setConversationStatus(res.conversationStatus);
         setSafetyStatus(res.safetyStatus);
@@ -430,6 +442,7 @@ export function useConversationController(
       sessionIdRef.current = created.sessionId;
       setSessionId(created.sessionId);
       setIncidentDraft(created.incidentDraft);
+      setDraftRevision(created.draftRevision ?? 1);
       setMissingFields(created.missingFields);
       setConversationStatus(created.conversationStatus);
       setTranscript([
@@ -470,6 +483,8 @@ export function useConversationController(
     setSessionId(null);
     setTranscript([]);
     setIncidentDraft(createEmptyDraft());
+    setDraftRevision(1);
+    setFinalizedReport(null);
     setMissingFields([]);
     setConversationStatus('collecting');
     setSafetyStatus('normal');
@@ -535,6 +550,86 @@ export function useConversationController(
     setState('idle');
   }, []);
 
+  const saveDraftEdits = useCallback(
+    async (
+      editedDraft: IncidentDraft,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!sessionIdRef.current) {
+        return { ok: false, error: 'No active conversation session.' };
+      }
+      try {
+        const res = await updateConversationDraft(sessionIdRef.current, {
+          expectedRevision: draftRevision,
+          draft: editedDraft,
+          language: languageRef.current,
+        });
+        setIncidentDraft(res.incidentDraft);
+        setDraftRevision(res.draftRevision);
+        setMissingFields(res.missingFields);
+        setConversationStatus(res.conversationStatus);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Unable to save incident changes.',
+        };
+      }
+    },
+    [draftRevision],
+  );
+
+  const finalizeReport = useCallback(
+    async (options?: { saveLocally?: boolean }): Promise<{
+      report: FinalizedIncidentReport | null;
+      storageWarning: string | null;
+      error: string | null;
+    }> => {
+      if (!sessionIdRef.current) {
+        return {
+          report: null,
+          storageWarning: null,
+          error: 'No active conversation session.',
+        };
+      }
+      try {
+        const report = await finalizeConversationReport(sessionIdRef.current, {
+          expectedRevision: draftRevision,
+          confirmed: true,
+          language: languageRef.current,
+        });
+        setFinalizedReport(report);
+        if (options?.saveLocally === false) {
+          return {
+            report,
+            storageWarning: null,
+            error: null,
+          };
+        }
+        const storageRes = saveConfirmedReport(report);
+        return {
+          report,
+          storageWarning: storageRes.error,
+          error: null,
+        };
+      } catch (err) {
+        return {
+          report: null,
+          storageWarning: null,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Unable to finalize incident report.',
+        };
+      }
+    },
+    [draftRevision],
+  );
+
+  const completeness = evaluateIncidentCompleteness(incidentDraft);
+
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
@@ -547,6 +642,9 @@ export function useConversationController(
     sessionId,
     transcript,
     incidentDraft,
+    draftRevision,
+    completeness,
+    finalizedReport,
     missingFields,
     conversationStatus,
     safetyStatus,
@@ -567,6 +665,8 @@ export function useConversationController(
     cancelRecording,
     submitReviewedTranscript,
     submitTypedText,
+    saveDraftEdits,
+    finalizeReport,
     retryLastAction,
     dismissError,
   };

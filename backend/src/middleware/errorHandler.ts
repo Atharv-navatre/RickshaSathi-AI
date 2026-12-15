@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { MulterError } from 'multer';
 import { ProviderError } from '../providers/providerError.js';
+import { ReportError } from '../services/reportService.js';
 import { SessionError } from '../services/sessionService.js';
 
 /**
@@ -50,10 +51,27 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  if (err instanceof ProviderError) {
+  if (err instanceof ReportError) {
     res.status(err.statusCode).json({
       error: err.message,
       code: err.code,
+      ...(err.missingEssentialFields
+        ? { missingEssentialFields: err.missingEssentialFields }
+        : {}),
+    });
+    return;
+  }
+
+  if (err instanceof ProviderError) {
+    if (err.retryAfterSeconds) {
+      res.setHeader('Retry-After', String(err.retryAfterSeconds));
+    }
+    res.status(err.statusCode).json({
+      error: err.message,
+      code: err.code,
+      ...(err.retryAfterSeconds
+        ? { retryAfterSeconds: err.retryAfterSeconds }
+        : {}),
     });
     return;
   }

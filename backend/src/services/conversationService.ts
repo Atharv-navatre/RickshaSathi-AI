@@ -7,6 +7,7 @@ import {
 } from '../schemas/conversation.js';
 import {
   computeMissingFields,
+  evaluateIncidentCompleteness,
   type IncidentDraft,
   type SupportedLanguage,
 } from '../schemas/incident.js';
@@ -70,7 +71,9 @@ export class ConversationService {
       greeting: INITIAL_GREETINGS[language],
       conversationStatus: session.conversationStatus,
       incidentDraft: session.incidentDraft,
+      draftRevision: session.draftRevision,
       missingFields: computeMissingFields(session.incidentDraft),
+      completeness: evaluateIncidentCompleteness(session.incidentDraft),
     };
   }
 
@@ -128,14 +131,21 @@ export class ConversationService {
         mergedDraft.injuryStatus = safety.injuryStatusOverride;
       }
 
+      const completeness = evaluateIncidentCompleteness(mergedDraft);
       const missingFields = computeMissingFields(mergedDraft);
       const conversationStatus =
-        safety.conversationStatusOverride ?? validated.conversationStatus;
+        safety.conversationStatusOverride ??
+        (completeness.isEligibleForReview
+          ? 'ready_for_review'
+          : validated.conversationStatus === 'ready_for_review'
+            ? 'collecting'
+            : validated.conversationStatus);
       const assistantMessage =
         safety.emergencyMessageOverride ?? validated.assistantMessage;
 
       const totalLatencyMs = Date.now() - startedAt;
       const nowIso = new Date().toISOString();
+      const nextRevision = session.draftRevision + 1;
 
       const response: SendMessageResponse = {
         sessionId,
@@ -143,7 +153,9 @@ export class ConversationService {
         assistantMessage,
         language,
         incidentDraft: mergedDraft,
+        draftRevision: nextRevision,
         missingFields,
+        completeness,
         conversationStatus,
         safetyStatus: safety.safetyStatus,
         provider: modelResult.providerName,
